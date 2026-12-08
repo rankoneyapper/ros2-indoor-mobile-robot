@@ -1,0 +1,404 @@
+ROS 2 MOBILE ROBOT - COMPLETE PROJECT REFERENCE
+
+===============================================
+
+Recorded: 2026-11-28. Last updated: 2026-12-06.
+
+This describes the hardware, wiring, code and tests established in this chat.
+
+Items marked provisional or unverified still need confirmation on the robot.
+
+Commands below run on the Raspberry Pi unless stated otherwise.
+
+1. PROJECT GOAL
+
+---------------
+
+Build an indoor differential-drive robot for a hardware/software resume
+
+project: motor control, encoder feedback, wheel odometry, lidar/camera
+
+integration, mapping, localization and autonomous navigation using ROS 2.
+
+2. HARDWARE AND CURRENT ASSEMBLY STATUS
+
+--------------------------------------
+
+Chassis: WHEELTEC R3X, two driven wheels and a support wheel.
+
+Motors: WHEELTEC MG513XP28_12V, with quadrature encoders.
+
+Driver board: D153C, as identified by the user.
+
+Microcontroller: ESP32-S3 N16R8 development board, two USB-C sockets.
+
+Host: Raspberry Pi 4 Model B Rev 1.5, identified in the supplied kernel boot log; Ubuntu 24.04.
+
+The earlier Pi 5 identification was incorrect. Kernel 6.8.0-1068-raspi was observed; USB detection recovered without switching kernels. The cause of the earlier PCIe/USB failure remains unresolved.
+
+OS interface: Ubuntu Server, accessed over SSH; no GUI is required.
+
+Motor battery: WHEELTEC 12V-labelled lithium battery, 5100 mAh.
+
+Lidar: RPLIDAR A1.
+
+Camera: USB camera.
+
+ROS 2 Jazzy is installed under /opt/ros/jazzy. Load it in a terminal with: source /opt/ros/jazzy/setup.bash
+
+Earlier reported sensor rates were approximately 7 Hz for lidar and 20 Hz for camera.
+
+Current ROS runtime and sensor operation remain unverified
+
+until checked on the present Pi setup.
+
+Assembly is not final: the battery was temporarily taped in place and the
+
+ESP32 was being held by hand. Final mounts and reliable onboard Pi power
+
+are still needed. PI and odometry calibration remain provisional.
+
+3. WIRING: DRIVER TO ESP32-S3
+
+-----------------------------
+
+Numbers below are GPIO labels, NOT physical header positions.
+
+Driver INPUT IO       ESP32 GPIO      Function
+
+PWMA                  4               Right motor PWM
+
+AIN1                  5               Right motor direction
+
+AIN2                  6               Right motor direction
+
+PWMB                  7               Left motor PWM
+
+BIN1                  15              Left motor direction
+
+BIN2                  16              Left motor direction
+
+GND                   GND             Common signal ground
+
+Driver OUTPUT IO      ESP32 GPIO      Function
+
+E1A                   1               Right encoder A
+
+E1B                   2               Right encoder B
+
+E2A                   42              Left encoder A
+
+E2B                   41              Left encoder B
+
+STBY currently connects to the DRIVER BOARD'S OWN 3V3 pin.
+
+It is NOT controlled by an ESP32 GPIO in the current firmware.
+
+Do not connect the driver's 3V3/5V power outputs to the ESP32's power rails
+
+in this established USB-powered arrangement. Keep the common GND.
+
+Encoder power is supplied through the six-wire motor cables.
+
+Physical hardware channel A drives the RIGHT wheel.
+
+Physical hardware channel B drives the LEFT wheel.
+
+Historical single-letter test firmware used A/a for LEFT and
+
+B/b for RIGHT. The current WASD controller uses the controls below; lowercase s means backward, not stop. Hardware channel A remains RIGHT and B remains LEFT.
+
+GPIO41 and GPIO42 are used as encoder inputs, not external JTAG pins.
+
+GPIO46 may appear between other numbered pins on the board; follow labels.
+
+4. MOTOR CONNECTOR IDENTIFICATION
+
+---------------------------------
+
+On the photographed motor PCB, from TOP to BOTTOM IN THAT PHOTO:
+
+1. Motor +
+
+2. Encoder GND
+
+3. Encoder B
+
+4. Encoder A
+
+5. Encoder 5V
+
+6. Motor -
+
+This is a photo-relative order, not a universal connector viewing direction.
+
+Do not infer the opposite cable end's order from stripes or appearance.
+
+The two outer wires are motor power; the inner four are encoder connections.
+
+Never put encoder connections on motor outputs or connect encoder power
+
+to the 12V motor supply.
+
+Although the motor PCB says encoder 5V, the D153C connector is labelled
+
+3V3. The user measured 3.3V there, and encoder counting worked in this setup.
+
+Stationary encoder signals were observed near 0V or 3.3V; while rotating,
+
+a multimeter sometimes showed about 1.5V, consistent with averaging pulses.
+
+Those measurements are not an oscilloscope measurement of transients.
+
+ESP32 GPIOs must not receive 5V signals.
+
+Motor battery connects to the driver's labelled DC input, with correct
+
+polarity. Identify terminals from the actual board labels; earlier generic
+
+OUT1/OUT2/OUT3/OUT4 advice was not verified for this board.
+
+Use suitable current-carrying wiring for battery/motor power, not Dupont wires.
+
+Firmware and USB connection
+
+Updated 2026-12-06. The current wasd_control.ino compiled and uploaded successfully. Starting wasd.py through the correct native USB interface produced continuous disarmed telemetry and the enable prompt. Powered motor behaviour has not yet been retested in this session.
+
+Files and build configuration
+
+- Firmware source: ~/wasd_control/wasd_control.ino
+
+- Backup source: ~/wasd_control/wasd_control.ino.bak
+
+- Pi keyboard controller: ~/wasd_control/wasd.py
+
+- Protocol log: ~/wasd_control/test.log (appended across runs).
+
+- Installed Espressif Arduino core: esp32:esp32 3.3.10-cn. Keep this version while testing.
+
+- Working board configuration: esp32:esp32:esp32s3:CDCOnBoot=cdc.
+
+- Selected defaults observed in board details: Hardware CDC/JTAG USB mode, UART0/Hardware CDC upload mode, 240 MHz CPU, QIO 80 MHz flash, 4 MB flash layout, default partition scheme, PSRAM disabled, upload speed 921600, erase-all disabled.
+
+- The 4 MB layout uses only part of the board's 16 MB flash. Additional flash/PSRAM options are not needed for the successfully compiled motor firmware. Do not change to TinyUSB merely to reproduce these commands.
+
+Correct USB socket
+
+Connect the Pi to the LEFT USB-C socket in the user's established viewing orientation: the ESP32 native USB socket. Left/right changes when the board is rotated, so verify the USB device identity.
+
+Confirmed correct interface: 303a:1001 Espressif USB JTAG/serial debug unit.
+
+Confirmed device path:
+
+/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_8C:45:98:8B:7E:D0-if00
+
+It resolved to /dev/ttyACM0 in this test. Port numbers may change. Check before using a different connection:
+
+lsusb
+ls -l /dev/serial/by-id/
+
+The other ESP32 socket exposed 1a86:55d3 QinHeng USB Single Serial and also occupied /dev/ttyACM0 before moving the cable. It showed ROM startup messages but no application telemetry. wasd.py failed with missing ACK DISARM. Moving the cable to native USB resolved startup without changing the controller timeout. The separate CP2102 device on /dev/ttyUSB0 is not the confirmed ESP32 control interface.
+
+Compile and upload
+
+Disconnect motor power. Keep USB connected. Quit wasd.py or any serial monitor before uploading. Compile the current .ino, not the .bak file:
+
+"$HOME/.local/bin/arduino-cli" compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc ~/wasd_control
+
+Only after compilation succeeds:
+
+"$HOME/.local/bin/arduino-cli" upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc ~/wasd_control
+
+These commands were reported successful on 2026-12-06. Firmware persists across power cycles; normal startup does not require another upload. Old checksum/file-renaming commands in shell history are not required to rebuild the current sketch.
+
+Startup and controls
+
+1. Keep motor power disconnected and connect native USB.
+
+2. SSH into the Pi: ssh dreamstart@raspberrypi.local
+
+3. Verify the Espressif serial port and close any competing serial monitor.
+
+4. Start the controller:
+
+python3 ~/wasd_control/wasd.py --port /dev/ttyACM0 --log ~/wasd_control/test.log
+
+5. Confirm repeating STATE lines, armed=0, zero requested speeds, RPM and PWM, and unchanged encoder counts. Nonzero but stable counts are acceptable.
+
+6. For powered tests, support the robot with both drive wheels clear of the surface. Connect motor power while disarmed and check that neither wheel moves. Then press e to enable.
+
+| Key | Action |
+| --- | --- |
+| e | Arm when stationary |
+| w | Left +30 RPM, right +30 RPM |
+| s | Left -30 RPM, right -30 RPM; backward, NOT stop |
+| a | Left -15 RPM, right +15 RPM; turn left |
+| d | Left +15 RPM, right -15 RPM; turn right |
+| Space or x | Stop both wheels |
+| q or Ctrl+C | Exit controller and attempt STOP followed by DISARM |
+
+Keys act without Enter. Each accepted movement key refreshes a two-second host-side movement expiry; keyboard repeat can extend movement. Reversing a requested wheel direction first triggers STOP. Wait until stationary, then press the desired movement key again.
+
+Stop with Space or x, wait for the wheels to stop, disconnect motor power, then quit with q. Shut down the Pi with sudo shutdown -h now before removing its supply. Ctrl+C in Arduino's monitor merely closes the monitor and is not a motor-stop command.
+
+Firmware behaviour
+
+The firmware stores wheels in LEFT, RIGHT order. It uses encoder A rising edges and encoder B for direction; CPR constants are 367.5 left and 367.4 right. These constants and speed calibration remain provisional.
+
+Speed control uses feedforward plus PI: KP=0.6, KI=1.0, FF=50/55. Limits: requested speed ±30 RPM, speed ramp 60 RPM/s, PWM cap 80/255, PWM frequency 1 kHz, control interval 100 ms. STATE telemetry is sent every 200 ms and reports requested target, measured RPM, PWM and counts; this version does not report m/s or ROS odometry.
+
+STBY is not software-controlled. The existing wiring reference places it on the driver's own 3V3; physically verify if rewired. GPIO17 is unused.
+
+The host sends V sequence left_rpm right_rpm every 100 ms while enabled. ARM, STOP and DISARM are explicit protocol commands. Firmware starts disarmed; STOP preserves the armed state, while DISARM clears it.
+
+Firmware stops/disarms if command age reaches 350 ms, USB serial readiness stays absent for at least 20 ms as observed by the loop, or certain command/control faults occur. It also checks missing encoder pulses for 900 ms during a nonzero request and wrong-direction feedback for three control samples. These are software checks, not guaranteed physical stopping times.
+
+The active .ino differs from the .bak by the 20 ms USB-readiness-loss grace period, resetting that tracking on disarm, and a more detailed communication fault message. The host checks acknowledgements within 300 ms and telemetry within 650 ms and attempts STOP/DISARM on exit or fault. Not every protection has been experimentally tested.
+
+The current programs implement standalone USB serial motor control. They do not yet provide a ROS 2 /cmd_vel bridge.
+
+Confirmed test result
+
+On 2026-12-06, native USB startup succeeded. The controller displayed Disarmed. Press E when stationary to enable. Ten supplied STATE lines arrived at 200 ms intervals with armed=0; both requested targets, RPM and PWM were zero. Left count stayed 0 and right count stayed 1. This confirms disarmed communication and stationary telemetry, not powered motion, encoder accuracy or fault-stop performance.
+
+Next tests: enable at zero demand with the wheels raised, check short forward/backward/turn commands and measured directions, verify stop/expiry behaviour, then assess speed tracking. Record each observed result before treating it as verified.
+
+UPS HAT battery check
+
+UPS HAT (D). User-provided battery-check command, recorded 2026-12-06:
+
+cd ~/UPS_HAT_D
+sudo python3 INA219.py
+
+Run on the Raspberry Pi. Battery readings have not yet been reviewed in this session.
+
+Lidar driver and multiple subscribers
+
+RPLIDAR A1MB, identified by the user on 2026-12-06. Installed ROS 2 package: sllidar_ros2 in ~/ros2_ws.
+
+Run one lidar driver process to read the serial port. It publishes decoded sensor_msgs/msg/LaserScan messages on /scan. Multiple ROS subscribers can consume /scan at the same time, including terminal viewers, RViz, SLAM and custom nodes. Subscribers must read the ROS topic, not open the USB serial port. Do not launch a separate driver for each subscriber.
+
+Start the driver once
+
+Run on the Pi, in a dedicated terminal:
+
+source /opt/ros/jazzy/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/ttyUSB0 serial_baudrate:=115200
+
+The A1 driver uses 115200 baud. /dev/ttyUSB0 is the current CP2102 adapter path; verify the device identity if ports change. Do not confuse it with the ESP32 native USB interface on /dev/ttyACM0.
+
+Read scan data
+
+In each additional SSH terminal, load the environment:
+
+source /opt/ros/jazzy/setup.bash
+source ~/ros2_ws/install/setup.bash
+
+Print one decoded scan:
+
+ros2 topic echo /scan --once
+
+Continuously print distance readings:
+
+ros2 topic echo /scan --field ranges --full-length
+
+Measure received scan frequency in another terminal:
+
+ros2 topic hz /scan
+
+ranges contains distances in metres. The scan also includes angle limits and angular increment in radians. This is decoded scan data, not raw USB protocol bytes. Ctrl+C stops that terminal's command; stopping a subscriber does not stop the driver in another terminal.
+
+Troubleshooting and current test status
+
+The user reports that their friend can receive lidar data while connected to the same Pi. Keep the working driver running and connect additional ROS subscribers to /scan.
+
+Before starting another driver, check existing processes and port users:
+
+pgrep -af sllidar_node
+sudo fuser -v /dev/ttyUSB0
+
+Stop any unwanted earlier driver using Ctrl+C in its launch terminal, then launch only one driver. The earlier Ctrl+C on ros2 topic hz stopped the subscriber, not a driver running elsewhere.
+
+Lidar scan reception has been confirmed by the user with ros2 topic echo /scan --once and a full-length ranges capture; the friend also reports reception from the same Pi. Multiple subscribers can consume /scan without another driver. A live Matplotlib viewer on the Mac remains planned.
+
+Live lidar display from Raspberry Pi to Mac
+
+Architecture and implementation status recorded 2026-12-08. Planned filenames are lidar_streamer.py and lidar_viewer.py; these replace the earlier proposed names lidar_stream.py and live_lidar.py. The live scripts have not been written or deployed in this conversation.
+
+Architecture
+
+1. Lidar driver — Pi
+
+   - sllidar_node reads the RPLIDAR A1MB through USB serial.
+
+   - Publishes sensor_msgs/msg/LaserScan on /scan.
+
+   - Only one driver should open the lidar serial port. Existing subscribers can continue using /scan.
+
+2. lidar_streamer.py — Pi
+
+   - Subscribes to /scan as an additional ROS subscriber.
+
+   - Serializes complete scans as newline-delimited JSON on standard output.
+
+   - Sends the data to the Mac through the SSH session opened by the viewer; diagnostics go to standard error.
+
+3. lidar_viewer.py — Mac
+
+   - Opens an SSH connection to dreamstart@raspberrypi.local and starts the Pi streamer.
+
+   - Reads JSON in a background thread and keeps only the newest complete scan.
+
+   - Updates a top-down Matplotlib plot on the main thread.
+
+   - Displays scan age and stale/disconnected status. Closing it stops only its SSH session and streamer, not the shared lidar driver.
+
+Data path: lidar driver on Pi → /scan → lidar_streamer.py on Pi → SSH / JSON lines → lidar_viewer.py on Mac.
+
+Each scan carries timestamp, frame_id, angle_min, angle_increment, range_min, range_max and ranges from the same ROS message. Infinite/missing readings are represented as JSON null, preserving their array indices and angular positions. They are omitted from finite plotted points, not replaced with zero or treated as confirmed free space.
+
+What is complete
+
+- ROS 2 Jazzy and sllidar_ros2 are installed on the Pi.
+
+- The driver has published scan messages received by the user and their friend.
+
+- A static Python/Matplotlib plot was generated from the user's 1,080-bin capture, with 930 finite valid returns.
+
+- lidar_view.zip was provided, containing plot_lidar.py, scan_snapshot.json, lidar_topdown.png and README.txt. The user's download and local Mac dependency installation have not been confirmed.
+
+Remaining work
+
+- Write and deploy lidar_streamer.py on the Pi.
+
+- Write lidar_viewer.py for the Mac, including SSH process management, JSON input, latest-scan handling, live updates and stale/disconnect reporting.
+
+- Verify Python, NumPy and Matplotlib on the Mac; ROS is not required on the Mac for this design.
+
+- Verify SSH authentication. Passwordless SSH has not been confirmed here.
+
+- Test live capture/display, interruption and reconnect behaviour, and confirm the displayed laser-frame orientation against the physical mounting.
+
+This first live version will display individual scans. SLAM, pose tracking and accumulated mapping are separate features.
+
+Commands
+
+Existing Pi driver command, only if a driver is not already running:
+
+source /opt/ros/jazzy/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/ttyUSB0 serial_baudrate:=115200
+
+Check whether passwordless SSH is already available. Run on the Mac:
+
+ssh -o BatchMode=yes -o ConnectTimeout=10 dreamstart@raspberrypi.local 'printf "SSH_OK\n"'
+
+SSH_OK with successful exit confirms noninteractive authentication for that connection. Failure requires inspecting the error; this command does not configure authentication.
+
+Planned viewer invocation after implementation (not available yet):
+
+python3 lidar_viewer.py --host dreamstart@raspberrypi.local
+
+The viewer will invoke the streamer remotely after loading the Pi's ROS environment. This avoids repeatedly executing and parsing ros2 topic echo. No additional TCP server or ROS installation on the Mac is required.
+
