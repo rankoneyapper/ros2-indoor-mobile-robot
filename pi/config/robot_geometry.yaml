@@ -1,0 +1,14 @@
+# Documentation/configuration seed. Not yet consumed by a ROS node or firmware.
+# Recheck under the final assembly and payload; do not treat as calibrated truth.
+status: provisional
+wheel_diameter_m: 0.0674
+wheel_separation_m: 0.110
+encoder_counts_per_wheel_revolution:
+  left: 367.5
+  right: 367.4
+encoder_decoder: a_channel_rising_edge_with_b_direction
+# Values above depend on this decoder; x2/x4 decoding requires a new scale.
+
+# Effective, preliminary manual calibration; not physical measured dimensions.
+# Physical starting measurements were 0.066 m diameter, 0.119 m separation.
+# Verification left 90 deg reported 85.8 deg; calibration residuals remain.

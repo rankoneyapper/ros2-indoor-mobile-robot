@@ -1,0 +1,15 @@
+# Preliminary manual ground-test calibration, 2026-12-08.
+# NOT a claim about measured physical dimensions or final navigation accuracy.
+# Effective diameter: derived from four valid 0.50 m manual straight runs.
+# Effective separation: rounded compromise between left/right 90 degree runs.
+# Verification: left 90 degree manual turn reported 85.8 degrees (4.2 low).
+wheel_odometry:
+  ros__parameters:
+    port: /dev/ttyACM0
+    wheel_diameter: 0.0674
+    wheel_separation: 0.110
+    left_counts_per_rev: 367.5
+    right_counts_per_rev: 367.4
+    odom_frame: odom
+    base_frame: base_link
+    publish_tf: true

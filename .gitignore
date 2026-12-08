@@ -221,3 +221,40 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Robot project artifacts
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# ROS 2 and firmware build output
+build/
+install/
+log/
+.pio/
+*.bin
+*.elf
+*.hex
+
+# Local recordings and credentials
+*.log
+*.bag
+*.db3
+*.mcap
+*.tar.gz
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# OS/editor scratch files
+.DS_Store
+._*
+*.swp
+*.swo
+*~
