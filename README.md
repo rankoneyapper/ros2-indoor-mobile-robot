@@ -15,12 +15,13 @@
 - WASD 启动同步已修复；设备启动和启用静止状态已验证，用户反馈运动已测过。完整断线/复位回归仍待验收。
 - ROS 2 Jazzy 摄像头 `/image_raw` 约 15.15 Hz、雷达 `/scan` 约 7.22 Hz，二者同时运行已验证。
 - 反馈专用 `/odom` 已在 Pi 上运行，完成初步手推标定：有效轮径 67.4 mm、轮距 110 mm。左转 90° 验证读数 85.8°，仍有残差。
-- ROS 2 运动命令桥接、传感器固定 TF、SLAM、定位和自主导航尚未完成。
+- 新增 ROS 2 运动命令桥接初版（模拟测试通过，等待树莓派/整车验证）；传感器固定 TF、SLAM、定位和自主导航尚未完成。
 
 ## 目录
 
 ```text
 firmware/wasd_control/       ESP32 Arduino 固件
+pi/base/                    ROS 2 运动与里程计串口桥接初版
 pi/teleop/                  WASD Python 程序
 pi/odometry/                反馈专用里程计与标定记录
 pi/config/                  试用几何与 ROS 参数
@@ -64,3 +65,5 @@ python3 -B -m unittest discover -s pi/odometry -v
 ```
 
 本仓库尚未指定开源许可证。
+
+ROS 2 底盘桥接初版的同步、启动与低速测试见 [首次启动说明](docs/base-bridge.md)。它替代独立 WASD/里程计的串口占用，不能与它们同时运行。

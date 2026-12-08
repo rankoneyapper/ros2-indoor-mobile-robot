@@ -1,0 +1,13 @@
+# Initial low-speed bridge; manual calibration remains provisional.
+base_bridge:
+  ros__parameters:
+    port: /dev/ttyACM0
+    wheel_diameter: 0.0674
+    wheel_separation: 0.110
+    left_counts_per_rev: 367.5
+    right_counts_per_rev: 367.4
+    max_wheel_rpm: 30.0
+    command_timeout: 0.3
+    odom_frame: odom
+    base_frame: base_link
+    publish_tf: true
