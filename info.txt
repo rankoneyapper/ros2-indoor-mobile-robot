@@ -2,7 +2,7 @@ ROS 2 MOBILE ROBOT - COMPLETE PROJECT REFERENCE
 
 ===============================================
 
-Recorded: 2026-11-28. Last updated: 2026-12-06.
+Recorded: 2026-11-28. Last updated: 2026-12-10.
 
 This describes the hardware, wiring, code and tests established in this chat.
 
@@ -48,9 +48,9 @@ ROS 2 Jazzy is installed under /opt/ros/jazzy. Load it in a terminal with: sourc
 
 Earlier reported sensor rates were approximately 7 Hz for lidar and 20 Hz for camera.
 
-Current ROS runtime and sensor operation remain unverified
+ROS 2 runtime and lidar scan reception have been confirmed. Current camera image quality/rate still need checking
 
-until checked on the present Pi setup.
+on the present Pi setup.
 
 Assembly is not final: the battery was temporarily taped in place and the
 
@@ -280,13 +280,13 @@ Run one lidar driver process to read the serial port. It publishes decoded senso
 
 Start the driver once
 
-Run on the Pi, in a dedicated terminal:
+For manual startup, run on the Pi in a dedicated terminal only if no driver is running. The updated streamer can instead start a missing /scan driver automatically.
 
 source /opt/ros/jazzy/setup.bash
 source ~/ros2_ws/install/setup.bash
-ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/ttyUSB0 serial_baudrate:=115200
+ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0 serial_baudrate:=115200
 
-The A1 driver uses 115200 baud. /dev/ttyUSB0 is the current CP2102 adapter path; verify the device identity if ports change. Do not confuse it with the ESP32 native USB interface on /dev/ttyACM0.
+The A1 driver uses 115200 baud. Use the persistent CP2102 by-id path shown above; ttyUSB0/ttyUSB1 are assigned dynamically, not by physical USB socket. The by-id path identifies the adapter and avoids depending on those changing numbers. Verify it with ls -l /dev/serial/by-id/. Do not confuse it with the ESP32 native USB interface.
 
 Read scan data
 
@@ -315,16 +315,16 @@ The user reports that their friend can receive lidar data while connected to the
 
 Before starting another driver, check existing processes and port users:
 
-pgrep -af sllidar_node
-sudo fuser -v /dev/ttyUSB0
+pgrep -af 'sllidar|rplidar'
+sudo fuser -v /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
 
 Stop any unwanted earlier driver using Ctrl+C in its launch terminal, then launch only one driver. The earlier Ctrl+C on ros2 topic hz stopped the subscriber, not a driver running elsewhere.
 
-Lidar scan reception has been confirmed by the user with ros2 topic echo /scan --once and a full-length ranges capture; the friend also reports reception from the same Pi. Multiple subscribers can consume /scan without another driver. A live Matplotlib viewer on the Mac remains planned.
+Lidar scan reception has been confirmed by the user with ros2 topic echo /scan --once and a full-length ranges capture; the friend also reports reception from the same Pi. Multiple subscribers can consume /scan without another driver. Updated streamer and Mac viewer files now exist, and the user reports live automatic driver startup works.
 
 Live lidar display from Raspberry Pi to Mac
 
-Architecture and implementation status recorded 2026-12-08. Planned filenames are lidar_streamer.py and lidar_viewer.py; these replace the earlier proposed names lidar_stream.py and live_lidar.py. The live scripts have not been written or deployed in this conversation.
+Implementation status updated 2026-12-10 from the user's supplied implementation notes and live-test report. Use the updated ~/lidar_streamer.py on the Pi and the Mac lidar_viewer.py version that runs that file over SSH, not the earlier embedded-code viewer. Live automatic driver startup is confirmed working by the user. Updated source files have not been independently inspected in this conversation.
 
 Architecture
 
@@ -368,19 +368,19 @@ What is complete
 
 - lidar_view.zip was provided, containing plot_lidar.py, scan_snapshot.json, lidar_topdown.png and README.txt. The user's download and local Mac dependency installation have not been confirmed.
 
-Remaining work
+Implementation status and remaining checks
 
-- Write and deploy lidar_streamer.py on the Pi.
+- Updated lidar_streamer.py exists on the Pi; simulated checks passed and the user confirms live automatic driver startup works.
 
-- Write lidar_viewer.py for the Mac, including SSH process management, JSON input, latest-scan handling, live updates and stale/disconnect reporting.
+- Use the uploaded Mac lidar_viewer.py that invokes ~/lidar_streamer.py remotely. Its JSON parser is reported compatible with the updated streamer.
 
-- Verify Python, NumPy and Matplotlib on the Mac; ROS is not required on the Mac for this design.
+- Mac requirements: Python, NumPy, Matplotlib and SSH. ROS is not required on the Mac.
 
 - Verify SSH authentication. Passwordless SSH has not been confirmed here.
 
-- Test live capture/display, interruption and reconnect behaviour, and confirm the displayed laser-frame orientation against the physical mounting.
+- Live automatic startup has passed according to the user. Interruption/reconnect behaviour, detailed plotting behaviour and physical laser-frame orientation have not been separately confirmed here.
 
-This first live version will display individual scans. SLAM, pose tracking and accumulated mapping are separate features.
+This live display architecture shows individual scans. SLAM, pose tracking and accumulated mapping are separate features.
 
 Commands
 
@@ -388,7 +388,7 @@ Existing Pi driver command, only if a driver is not already running:
 
 source /opt/ros/jazzy/setup.bash
 source ~/ros2_ws/install/setup.bash
-ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/ttyUSB0 serial_baudrate:=115200
+ros2 launch sllidar_ros2 sllidar_a1_launch.py serial_port:=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0 serial_baudrate:=115200
 
 Check whether passwordless SSH is already available. Run on the Mac:
 
@@ -396,9 +396,65 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 dreamstart@raspberrypi.local 'printf "
 
 SSH_OK with successful exit confirms noninteractive authentication for that connection. Failure requires inspecting the error; this command does not configure authentication.
 
-Planned viewer invocation after implementation (not available yet):
+Run the uploaded viewer on the Mac from its actual directory. Check its available options first:
 
-python3 lidar_viewer.py --host dreamstart@raspberrypi.local
+python3 lidar_viewer.py --help
 
-The viewer will invoke the streamer remotely after loading the Pi's ROS environment. This avoids repeatedly executing and parsing ros2 topic echo. No additional TCP server or ROS installation on the Mac is required.
+The uploaded viewer invokes ~/lidar_streamer.py over SSH after sourcing ROS and ~/ros2_ws/install/setup.bash on the Pi. It does not execute embedded streamer code. No additional TCP server or ROS installation on the Mac is required.
 
+Automatic driver startup
+
+The updated streamer subscribes to /scan and waits 3 seconds for ROS discovery. If a LaserScan publisher exists, it uses that publisher. Otherwise it checks serial-port ownership and automatically launches sllidar_ros2 sllidar_a1_launch.py at 115200 baud using the persistent CP2102 by-id path in the manual command above.
+
+A shared lock coordinates automatic launch attempts from this streamer. Manual launches do not use that lock; retain one driver owner of the serial port. Requires fuser, supplied by the psmisc package, on the Pi. ROS and ~/ros2_ws/install/setup.bash must be sourced; the uploaded Mac viewer already sources both.
+
+Closing the viewer stops its streamer; the driver stays running. Status/errors go to stderr and stdout contains JSON scans only. Driver logs are written to ~/.ros/log/lidar-autostart-*.log.
+
+If no usable first scan arrives within 25 seconds after the discovery wait, the streamer exits with an error. An existing but stalled publisher is not automatically restarted. Automatic driver startup supports /scan only; selecting another topic does not extend automatic-start support to it.
+
+| Streamer option | Meaning |
+| --- | --- |
+| --no-start-driver | Subscribe without starting a driver |
+| --topic /scan | Select the subscription topic |
+| --discovery-wait 3 | ROS discovery wait, seconds |
+| --startup-timeout 25 | First-scan timeout after discovery, seconds |
+| --serial-port PATH | Override the USB serial device |
+| --serial-baudrate 115200 | Set serial baud rate |
+
+These are streamer options; do not assume the Mac viewer forwards them unless its --help or implementation confirms that.
+
+Confirmed live result
+
+On 2026-12-10, the user reported that live automatic driver startup works. This supersedes the earlier pending-live-test status. No additional source-code review or detailed fault-injection results were provided here.
+
+Historical scan startup error
+
+Error: Can not start scan: 80008002! Meaning: timeout while starting scanning. At that occurrence, device identity and health were readable, health reported OK, the motor was spinning and only one driver owned the serial port. The underlying cause was not established.
+
+Recovery attempted: stop the driver with Ctrl+C; disconnect USB and any separate lidar power for 10 seconds; reconnect and restart with the persistent by-id path. This records the attempted recovery, not proof of the error's root cause or of which step fixed it. The current live automatic-startup test is reported working.
+
+Copy project files from Pi to Mac
+
+Run from a local Mac terminal. Replace source and destination with the actual project locations:
+
+rsync -avz --progress \
+  --exclude='.git/' \
+  --exclude='.venv/' \
+  --exclude='__pycache__/' \
+  --exclude='.DS_Store' \
+  dreamstart@raspberrypi.local:~/ros2-indoor-mobile-robot/ \
+  ~/ros2-indoor-mobile-robot/
+
+This is a one-way Pi-to-Mac copy including subfolders. It can overwrite matching Mac files, does not delete Mac-only files and excludes Git metadata, the named Python virtual environment and the other entries above. Use -avzn instead of -avz for a preview without copying.
+
+Verify file contents
+
+On the Pi:
+
+sha256sum /path/to/file
+
+On the Mac:
+
+shasum -a 256 /path/to/file
+
+Matching SHA-256 hashes indicate identical file contents.

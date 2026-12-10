@@ -235,6 +235,24 @@ def build_plot(args):
     return fig, points, rays, status, detail
 
 
+def install_zoom_toggle(fig, normal_radius):
+    """Space switches between the configured view and a 1 m wide view."""
+    ax = fig.axes[0]
+    zoomed = False
+
+    def on_key(event):
+        nonlocal zoomed
+        if event.key not in (' ', 'space'):
+            return
+        zoomed = not zoomed
+        radius = 0.5 if zoomed else normal_radius
+        ax.set_xlim(-radius, radius)
+        ax.set_ylim(-radius, radius)
+        fig.canvas.draw_idle()
+
+    fig.canvas.mpl_connect('key_press_event', on_key)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--demo', action='store_true')
@@ -261,6 +279,8 @@ def main(argv=None):
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation
     fig, points, rays, status, detail = build_plot(args)
+    if not args.snapshot:
+        install_zoom_toggle(fig, args.radius)
     if args.snapshot:
         scan = parse_scan(demo_scan(0))
         xy, segments = geometry(scan, args.radius)

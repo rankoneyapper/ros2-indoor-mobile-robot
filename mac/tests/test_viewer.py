@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import live_lidar as viewer
+import lidar_viewer as viewer
 
 
 def message():
@@ -22,10 +22,29 @@ def message():
 
 
 def args():
-    return argparse.Namespace(demo=False, host='pi', remote_script='~/lidar_stream.py')
+    return argparse.Namespace(demo=False, host='pi', remote_script='~/lidar_streamer.py')
 
 
 class ScanTests(unittest.TestCase):
+    def test_space_toggles_one_metre_view(self):
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        from matplotlib.backend_bases import KeyEvent
+
+        fig, ax = plt.subplots()
+        try:
+            ax.set(xlim=(-5, 5), ylim=(-5, 5))
+            viewer.install_zoom_toggle(fig, 5)
+            fig.canvas.callbacks.process('key_press_event', KeyEvent('key_press_event', fig.canvas, key=' '))
+            self.assertEqual(ax.get_xlim(), (-0.5, 0.5))
+            self.assertEqual(ax.get_ylim(), (-0.5, 0.5))
+            fig.canvas.callbacks.process('key_press_event', KeyEvent('key_press_event', fig.canvas, key=' '))
+            self.assertEqual(ax.get_xlim(), (-5, 5))
+            self.assertEqual(ax.get_ylim(), (-5, 5))
+        finally:
+            plt.close(fig)
+
     def test_indices_and_far_returns(self):
         scan = viewer.parse_scan(message())
         self.assertEqual(scan.valid.tolist(), [True, False, True, False, False, False, False])
